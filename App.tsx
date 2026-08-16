@@ -1,19 +1,22 @@
 import React from 'react';
 import { I18nProvider } from './contexts/I18nContext';
-import MaintenancePage from './pages/MaintenancePage';
+import HomePage from './pages/HomePage';
 
 /**
  * App Component
  *
- * Le front a été remis à zéro : il ne reste que la page de maintenance, qui
- * porte l'entrance (mots + glitch + contraction du cercle or) et la palette
- * encre #0a0a0a / or #fdb800. Le nouveau site viendra se brancher ici.
+ * Mode maintenance désactivé le 16 août 2026 : c'est HomePage qui rend
+ * désormais, une coquille volontairement vide (fond encre + entrance +
+ * monogramme) en attendant la direction artistique du nouveau site.
+ *
+ * `pages/MaintenancePage.tsx` reste sur le disque comme filet de sécurité :
+ * pour le réactiver, réimporter et rendre MaintenancePage à la place.
  */
 
 function App() {
   return (
     <I18nProvider>
-      <MaintenancePage />
+      <HomePage />
     </I18nProvider>
   );
 }

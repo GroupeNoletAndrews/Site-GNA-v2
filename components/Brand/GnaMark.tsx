@@ -68,24 +68,59 @@ const GROUPE_LETTERS: { key: string; y: number; d: string }[] = [
 export const MARK_STROKE_SELECTOR = '.gna-mark__stroke';
 export const MARK_DOT_SELECTOR = '.gna-mark__dot';
 
+/**
+ * Ordre de tracé, de la gauche vers la droite du monogramme.
+ * GROUPE occupe la colonne de gauche (x ≈ 122–186) et se lit de bas en haut,
+ * puis vient le N (x ≈ 218–664), le point (x = 750) et enfin le A (x ≈ 835–1282).
+ * Le point est un <path> et non un <circle> précisément pour tenir dans cette
+ * liste : createDrawable refuse les <circle>, et le point doit être tracé comme
+ * le reste du monogramme.
+ */
+export const MARK_DRAW_ORDER = [
+  'gna-groupe-G',
+  'gna-groupe-R',
+  'gna-groupe-O',
+  'gna-groupe-U',
+  'gna-groupe-P',
+  'gna-groupe-E',
+  'gna-n',
+  'gna-dot',
+  'gna-a',
+] as const;
+
 /** Centre du point doré dans le repère de la viewBox — cible de la contraction. */
 export const MARK_DOT_CENTER = { cx: 750, cy: 750, r: 66.042969 };
 
+/**
+ * Le point doré, repris tel quel du fichier du graphiste (le cercle y était
+ * décrit en béziers dans un clipPath). En <path> et non en <circle> pour que
+ * createDrawable puisse le tracer avec le reste.
+ */
+const PATH_DOT =
+  'M 750 683.957031 C 713.527344 683.957031 683.957031 713.527344 683.957031 750 C 683.957031 786.472656 713.527344 816.042969 750 816.042969 C 786.472656 816.042969 816.042969 786.472656 816.042969 750 C 816.042969 713.527344 786.472656 683.957031 750 683.957031 Z';
+
 type GnaMarkProps = {
   className?: string;
+  /**
+   * `outline` : lettres au trait, prêtes pour createDrawable (l'entrance).
+   * `solid` : lettres pleines, pour l'affichage courant du logo.
+   */
+  variant?: 'outline' | 'solid';
   /** Épaisseur du tracé, en unités de viewBox (le fût du N en fait ~89). */
   strokeWidth?: number;
   /** Ref sur le point doré, pour que l'entrance sache où contracter. */
-  dotRef?: React.Ref<SVGCircleElement>;
+  dotRef?: React.Ref<SVGPathElement>;
   title?: string;
 };
 
 export default function GnaMark({
   className = '',
+  variant = 'outline',
   strokeWidth = 6,
   dotRef,
   title = 'Groupe Nolet & Andrews',
 }: GnaMarkProps) {
+  const solid = variant === 'solid';
   return (
     <svg
       className={className}
@@ -95,34 +130,40 @@ export default function GnaMark({
       aria-label={title}
       style={{ overflow: 'visible' }}
     >
-      {/* Ordre de tracé : N, puis A, puis GROUPE de bas en haut. */}
+      {/* L'ordre du DOM est l'ordre du tracé : GROUPE (colonne de gauche, lu de
+          bas en haut), puis le N, puis le A. Cf. MARK_DRAW_ORDER. */}
       <g
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={strokeWidth}
+        fill={solid ? 'currentColor' : 'none'}
+        stroke={solid ? 'none' : 'currentColor'}
+        strokeWidth={solid ? undefined : strokeWidth}
         strokeLinejoin="round"
         strokeLinecap="round"
       >
-        <path className="gna-mark__stroke" transform="translate(195.217385, 970.827887)" d={PATH_N} />
-        <path className="gna-mark__stroke" transform="translate(813.134028, 970.827887)" d={PATH_A} />
         {GROUPE_LETTERS.map(({ key, y, d }) => (
           <path
             key={key}
+            id={`gna-groupe-${key}`}
             className="gna-mark__stroke"
             transform={`translate(185.676042, ${y})`}
             d={d}
           />
         ))}
+        <path id="gna-n" className="gna-mark__stroke" transform="translate(195.217385, 970.827887)" d={PATH_N} />
+        <path id="gna-a" className="gna-mark__stroke" transform="translate(813.134028, 970.827887)" d={PATH_A} />
       </g>
 
-      {/* Le point : un vrai cercle, animable en scale et cible de l'entrance. */}
-      <circle
+      {/* Le point doré. Hors du groupe pour garder sa couleur propre, mais avec
+          la classe __stroke pour être tracé et rempli comme le reste.
+          Sa teinte passe par une variable CSS : l'entrance le peint en encre,
+          faute de quoi il serait or sur le fond or de l'overlay — invisible. */}
+      <path
         ref={dotRef}
-        className="gna-mark__dot"
-        cx={MARK_DOT_CENTER.cx}
-        cy={MARK_DOT_CENTER.cy}
-        r={MARK_DOT_CENTER.r}
-        fill="#fdb800"
+        id="gna-dot"
+        className="gna-mark__stroke gna-mark__dot"
+        d={PATH_DOT}
+        fill={solid ? 'var(--gna-mark-dot, #fdb800)' : 'none'}
+        stroke={solid ? 'none' : 'currentColor'}
+        strokeWidth={solid ? undefined : strokeWidth}
       />
     </svg>
   );
