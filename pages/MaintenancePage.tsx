@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { animate, stagger, svg, waapi } from 'animejs';
 import { ArrowUpRight } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
+import GnaMark from '../components/Brand/GnaMark';
 
 /**
  * MaintenancePage — page de maintenance reprenant l'entrance et la palette
@@ -9,8 +10,15 @@ import { useI18n } from '../contexts/I18nContext';
  * du cercle or sur le point doré du logo ». Typo : Satoshi (Fontshare).
  */
 
-const EASE = [0.16, 1, 0.3, 1] as const;
+// anime.js convertit le camelCase en kebab-case : `cubicBezier(...)` sort en
+// `cubic-bezier(...)` côté WAAPI. Même courbe qu'avant la migration.
+const EASE = 'cubicBezier(0.16, 1, 0.3, 1)';
 const CONTACT_EMAIL = 'groupenoletandrews@gmail.com';
+
+/** Les animations sont purement décoratives : on les saute si l'OS le demande. */
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LOGO_FULL = '/LOGOGNAFULLBLANC.svg';
 const LOGO_MARK = '/LOGOGNAPETITBLANC.svg';
 
@@ -47,6 +55,15 @@ const CSS = `
 
   /* ── Entrance (reprise de l'IntroOverlay de gnav4) ─────────────────── */
   .mnt-intro-overlay { position: fixed; inset: 0; z-index: 100; background: #FDB800; clip-path: circle(150vmax at 50% 50%); pointer-events: all; }
+
+  /* Monogramme tracé au trait avant les mots. Encre sur fond or.
+     Centrage en flex et non en translate(-50%,-50%) : anime.js doit pouvoir
+     posséder `scale` sur ce conteneur sans écraser un transform existant. */
+  .mnt-intro-mark { position: fixed; inset: 0; z-index: 101; display: flex;
+    align-items: center; justify-content: center; pointer-events: none; user-select: none; }
+  .mnt-intro-mark svg { width: min(68vw, 620px); color: #0a0a0a; }
+  /* Le point n'éclot qu'une fois le trait terminé. */
+  .mnt-intro-mark .gna-mark__dot { transform-box: fill-box; transform-origin: center; transform: scale(0); }
   .mnt-intro-word { font-family: 'Satoshi', 'Inter', sans-serif; font-size: clamp(3.25rem, 8.5vw, 6.5rem); font-weight: 600; letter-spacing: -0.04em; color: #000; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); white-space: nowrap; z-index: 101; user-select: none; pointer-events: none; }
   .mnt-intro-word--glitch { animation: mnt-glitch-jitter 0.65s steps(2, jump-both) forwards; }
   .mnt-intro-word--glitch::before, .mnt-intro-word--glitch::after { content: attr(data-word); position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -74,15 +91,16 @@ const CSS = `
   @keyframes mnt-scan { 0% { opacity: 0; } 15% { opacity: .4; } 30% { opacity: 0; } 50% { opacity: .3; } 65% { opacity: 0; } 80% { opacity: .35; } 100% { opacity: 0; } }
 `;
 
-/* Entrance gnav4 : mots en cut-in, glitch, puis le cercle or se contracte
-   sur le point doré du logo (centre du viewBox de LOGOGNAPETITBLANC). */
+/* Entrance gnav4 : le monogramme se trace au trait, puis les mots en cut-in,
+   glitch, et enfin le cercle or se contracte sur le point doré du logo. */
 function IntroOverlay({ targetRef, onComplete }: { targetRef: React.RefObject<HTMLImageElement | null>; onComplete: () => void }) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const wordRef = useRef<HTMLSpanElement>(null);
+  const markRef = useRef<HTMLDivElement>(null);
   const [showScanlines, setShowScanlines] = useState(false);
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (prefersReducedMotion()) {
       onComplete();
       return;
     }
@@ -98,6 +116,43 @@ function IntroOverlay({ targetRef, onComplete }: { targetRef: React.RefObject<HT
         el.style.opacity = '1';
       };
 
+      // ── 1. Le monogramme se dessine ────────────────────────────────────
+      // createDrawable n'accepte que path/line/polyline/rect : le point doré
+      // est un <circle>, il est donc animé séparément juste après.
+      const strokes = svg.createDrawable('.mnt-intro-mark .gna-mark__stroke');
+
+      animate(strokes, {
+        draw: ['0 0', '0 1'],
+        duration: 1100,
+        delay: stagger(70),
+        ease: 'inOutQuad',
+      });
+      await delay(1500); if (cancelled) return;
+
+      // Le trait se remplit d'encre, le point éclot.
+      animate('.mnt-intro-mark .gna-mark__stroke', {
+        fill: ['rgba(10,10,10,0)', 'rgba(10,10,10,1)'],
+        duration: 380,
+        ease: 'outQuad',
+      });
+      animate('.mnt-intro-mark .gna-mark__dot', {
+        scale: [0, 1],
+        duration: 480,
+        ease: 'outBack',
+      });
+      await delay(620); if (cancelled) return;
+
+      // Sortie du monogramme, place aux mots.
+      animate('.mnt-intro-mark', {
+        opacity: [1, 0],
+        scale: [1, 0.94],
+        duration: 340,
+        ease: 'inQuad',
+      });
+      await delay(360); if (cancelled) return;
+      if (markRef.current) markRef.current.style.display = 'none';
+
+      // ── 2. Les mots ────────────────────────────────────────────────────
       // Cadence rapide, le dernier mot (Excellence) reste pour le glitch.
       const words = ['Vision', 'Ambition', 'Stratégie', 'Croissance', 'Innovation', 'Performance', 'Précision', 'Audace', 'Excellence'];
       await delay(200); if (cancelled) return;
@@ -146,32 +201,74 @@ function IntroOverlay({ targetRef, onComplete }: { targetRef: React.RefObject<HT
 
 /* Ligne à révélation masquée : le bloc glisse vers le haut quand play=true. */
 function RevealLine({ children, delay = 0, play, className = '' }: { children: React.ReactNode; delay?: number; play: boolean; className?: string }) {
-  const reduce = useReducedMotion();
+  const innerRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el || !play) return;
+
+    if (prefersReducedMotion()) {
+      el.style.transform = 'none';
+      return;
+    }
+
+    // fill: 'both' est appliqué par anime.js, l'état final tient donc tout seul.
+    const animation = waapi.animate(el, {
+      translateY: ['110%', '0%'],
+      duration: 900,
+      delay: delay * 1000,
+      ease: EASE,
+    });
+
+    // Accolades obligatoires : cancel() retourne `this`, pas void.
+    return () => {
+      animation.cancel();
+    };
+  }, [play, delay]);
+
   return (
     <span className="block overflow-hidden">
-      <motion.span
-        className={className}
-        initial={reduce ? false : { y: '110%' }}
-        animate={play ? { y: '0%' } : { y: '110%' }}
-        transition={{ duration: 0.9, delay, ease: EASE }}
-        style={{ display: 'block' }}
-      >
+      <span ref={innerRef} className={className} style={{ display: 'block', transform: 'translateY(110%)' }}>
         {children}
-      </motion.span>
+      </span>
     </span>
   );
 }
 
 export default function MaintenancePage() {
-  const reduce = useReducedMotion();
   const { locale, setLocale } = useI18n();
   const s = STRINGS[locale] ?? STRINGS.fr;
   const [introComplete, setIntroComplete] = useState(false);
   const logoMarkRef = useRef<HTMLImageElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     document.title = s.title;
   }, [s.title]);
+
+  // Bloc texte + CTA : monte en fondu une fois l'entrance terminée.
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el || !introComplete) return;
+
+    if (prefersReducedMotion()) {
+      el.style.opacity = '1';
+      return;
+    }
+
+    const animation = waapi.animate(el, {
+      opacity: [0, 1],
+      translateY: ['24px', '0px'],
+      duration: 700,
+      delay: 700,
+      ease: EASE,
+    });
+
+    // Accolades obligatoires : cancel() retourne `this`, pas void.
+    return () => {
+      animation.cancel();
+    };
+  }, [introComplete]);
 
   return (
     <div className="mnt-root mnt-grain flex min-h-screen flex-col bg-[#0a0a0a] text-white">
@@ -222,11 +319,7 @@ export default function MaintenancePage() {
             <RevealLine play={introComplete} delay={0.4} className="text-[#fdb800]">{s.headline2}</RevealLine>
           </h1>
 
-          <motion.div
-            initial={reduce ? false : { opacity: 0, y: 24 }}
-            animate={introComplete ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
-            transition={{ duration: 0.7, delay: 0.7, ease: EASE }}
-          >
+          <div ref={bodyRef} style={{ opacity: 0 }}>
             <p className="mx-auto mt-8 max-w-[46ch] text-base leading-relaxed text-white/55 md:mx-0 md:text-[1.0625rem]">
               {s.body}
             </p>
@@ -245,7 +338,7 @@ export default function MaintenancePage() {
                 {CONTACT_EMAIL}
               </a>
             </div>
-          </motion.div>
+          </div>
         </div>
       </main>
 

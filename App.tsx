@@ -1,23 +1,19 @@
 import React from 'react';
 import { I18nProvider } from './contexts/I18nContext';
-import LandingPage from './pages/LandingPage';
 import MaintenancePage from './pages/MaintenancePage';
 
 /**
  * App Component
  *
- * Functions as the layout wrapper and router.
- * Since this is a SPA landing page, we render LandingPage directly.
+ * Le front a été remis à zéro : il ne reste que la page de maintenance, qui
+ * porte l'entrance (mots + glitch + contraction du cercle or) et la palette
+ * encre #0a0a0a / or #fdb800. Le nouveau site viendra se brancher ici.
  */
-
-// Bascule maintenance : true → le site est remplacé par la page de
-// maintenance (entrance + palette gnav4). Repasser à false pour restaurer.
-const MAINTENANCE_MODE = true;
 
 function App() {
   return (
     <I18nProvider>
-      {MAINTENANCE_MODE ? <MaintenancePage /> : <LandingPage />}
+      <MaintenancePage />
     </I18nProvider>
   );
 }
