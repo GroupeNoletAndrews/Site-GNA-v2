@@ -3,8 +3,11 @@ import { mkdirSync } from 'fs';
 
 const OUT = process.argv[2];
 const URL = process.argv[3] || 'http://localhost:3001/';
-// Instants (ms depuis le chargement) où l'on veut une image de l'entrance.
-const SHOTS = [400, 1200, 2200, 3200, 4000, 4600, 5400, 9000, 12000];
+// Instants (ms depuis le chargement) où l'on veut une image.
+// Surchargeables en 4e argument : `node scripts/shoot.mjs out url 7000,8000,9000`.
+const SHOTS = process.argv[4]
+  ? process.argv[4].split(',').map(Number)
+  : [400, 1200, 2200, 3200, 4000, 4600, 5400, 9000, 12000];
 
 mkdirSync(OUT, { recursive: true });
 
