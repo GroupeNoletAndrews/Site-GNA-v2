@@ -3,6 +3,7 @@ import { I18nProvider } from './contexts/I18nContext';
 import HomePage from './pages/HomePage';
 import PrivacyPage from './pages/PrivacyPage';
 import TeamPage from './pages/TeamPage';
+import ContactPage from './pages/ContactPage';
 import SoonPage from './pages/SoonPage';
 import MenuBurger from './components/Site/MenuBurger';
 import Enseigne from './components/Site/Enseigne';
@@ -11,7 +12,7 @@ import Enseigne from './components/Site/Enseigne';
  * App Component
  *
  * Aiguillage minimal sur le chemin de l'URL — il n'y a pas de routeur sur ce
- * projet, et trois pages ne le justifient pas encore. Quand il en faudra un
+ * projet, et quatre pages ne le justifient pas encore. Quand il en faudra un
  * vrai (liens sans rechargement, transitions), c'est ici qu'il se branchera.
  *
  * L'accueil est revenu à la racine le 16 août 2026, une fois le hero en voxels
@@ -26,6 +27,7 @@ const PAGES: Record<string, React.ComponentType> = {
   '/accueil': HomePage,
   '/politique-confidentialite': PrivacyPage,
   '/equipe': TeamPage,
+  '/contact': ContactPage,
 };
 
 /**
