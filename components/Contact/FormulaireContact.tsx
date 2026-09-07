@@ -465,18 +465,25 @@ const CSS = `
      ⚠️ L'enveloppe ne porte PAS la classe .gna-brique : seules les deux moitiés
      la portent. Sinon la révélation (portée par .gna-brique) s'appliquerait
      deux fois — opacité au carré et translation doublée. */
-  /* ⚠️ Les deux moitiés sont ÉCARTÉES, et ce n'est pas cosmétique. Jointives,
-     elles se lisaient comme une seule brique fendue — or elles s'enfoncent
-     maintenant chacune de leur côté : Prénom validé et Nom encore vide donnaient
-     une marche d'un tenon en plein milieu d'un bloc qui a l'air d'un seul
-     morceau. Séparées, le même décalage se lit pour ce qu'il est : deux briques
-     posées à des hauteurs différentes.
-     L'écart vaut une paroi (1,6 mm), la seule cote de la vraie brique qui ait
-     du sens ici — c'est l'épaisseur de plastique qui séparerait deux briques
-     voisines. */
+  /* Le doublet : deux briques JOINTIVES. Le joint vertical se fait à l'ombre
+     interne, et le congé n'existe que sur les arêtes extérieures — sans ça, les
+     deux angles arrondis qui se font face creusent une lentille sombre en plein
+     milieu de la rangée.
+     ⚠️ Les deux moitiés s'enfoncent chacune de leur côté (cf. descente()) : une
+     seule des deux validée fait donc une marche d'un tenon au droit du joint.
+     C'est assumé — la commande était de les rapprocher. */
   .gna-brique--paire { position: relative; height: var(--corps);
-    display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--paroi); }
+    display: grid; grid-template-columns: 1fr 1fr; }
   .gna-brique__demie { height: 100%; }
+
+  .gna-brique--paire > :first-child .gna-brique__face {
+    border-radius: 0 0 0 var(--r);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -1px 0 rgba(0,0,0,0.55),
+                inset -1px 0 0 rgba(0,0,0,0.60), 0 10px 22px -12px rgba(0,0,0,0.85); }
+  .gna-brique--paire > :last-child .gna-brique__face {
+    border-radius: 0 0 var(--r) 0;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -1px 0 rgba(0,0,0,0.55),
+                inset 1px 0 0 rgba(255,255,255,0.06), 0 10px 22px -12px rgba(0,0,0,0.85); }
 
   /* ── Le modelé ──────────────────────────────────────────────────────────
      La courbe de briqueLien.graver (0,16 → 0 → 0,18), RÉ-PESÉE pour une face
@@ -488,8 +495,12 @@ const CSS = `
      Puis la paroi gauche dans l'ombre : la lumière de la scène 3D est en
      (0.6, 0.9, 0.8) — d'en haut, à droite, devant. Les 1,6 mm de plastique,
      pas un biseau décoratif. */
+  /* ⚠️ Le congé ne prend que les angles BAS : le haut de chaque brique est vif
+     d'un bord à l'autre, pour que l'arête qui porte les tenons soit franche.
+     Arrondi, l'angle haut laissait les fûts des extrémités flotter au-dessus du
+     vide, et l'ombre du congé venait manger le premier et le dernier tenon. */
   .gna-brique__face {
-    position: absolute; inset: 0; border-radius: var(--r);
+    position: absolute; inset: 0; border-radius: 0 0 var(--r) var(--r);
     background-color: #111111;
     background-image:
       linear-gradient(180deg, rgba(255,255,255,0.08) 0%,
@@ -534,9 +545,21 @@ const CSS = `
      passe alors par-dessus l'étiquette du Nom.
      Les congés reprennent aussi le sens vertical : la couture n'est plus à
      gauche/droite mais en haut/bas. */
+  /* Empilées, les deux moitiés deviennent deux rangées de la pile : la couture
+     bascule à l'horizontale, et les congés avec elle. Sans cette reprise, elles
+     garderaient les congés gauche/droite du côte-à-côte — deux demi-briques
+     arrondies du mauvais côté. */
   @media (max-width: 599px) {
     .gna-brique--paire { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr;
-      column-gap: 0; height: calc(var(--corps) * 2); }
+      height: calc(var(--corps) * 2); }
+    .gna-brique--paire > :first-child .gna-brique__face {
+      border-radius: 0;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -1px 0 rgba(0,0,0,0.55),
+                  0 10px 22px -12px rgba(0,0,0,0.85); }
+    .gna-brique--paire > :last-child .gna-brique__face {
+      border-radius: 0 0 var(--r) var(--r);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 0 rgba(0,0,0,0.55),
+                  0 10px 22px -12px rgba(0,0,0,0.85); }
   }
 
   /* Le jeu de 0,2 mm en bas de la face — c'est lui qui claque au contact. */
@@ -770,7 +793,7 @@ const CSS = `
      tenon posé.
      Pas de flèche : une brique ne porte pas de chevron. */
   .gna-brique__envoi {
-    position: absolute; inset: 0; border-radius: var(--r);
+    position: absolute; inset: 0; border-radius: 0 0 var(--r) var(--r);
     display: inline-flex; align-items: center; justify-content: center;
     border: 0; cursor: pointer; font: inherit;
     font-size: 0.875rem; font-weight: 700; letter-spacing: 0.02em;
@@ -817,7 +840,7 @@ const CSS = `
     transition: transform ${EMBOITEMENT_MS}ms ${OUT_QUINT} var(--retard, 0ms);
     height: calc(var(--pas) * 0.28);
     margin-inline: calc(var(--pas) * -0.6);
-    border-radius: var(--r); background: #0d0d0d;
+    border-radius: 0 0 var(--r) var(--r); background: #0d0d0d;
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.06),
                 0 24px 60px -20px rgba(0,0,0,0.9); }
   /* Sous 1024 la pile fait toute la largeur du contenu : un débord de 24 px
