@@ -12,11 +12,17 @@ import { prefersReducedMotion } from '../Brand/Entrance';
  * d'exactement une hauteur de tenon — le jour où elle est valide.
  *
  * ── Ce qui fait que ce n'est pas une liste de champs déguisée ───────────────
- * La pile se monte **du bas vers le haut** : le socle porte l'envoi, qui porte
- * le Message, le Téléphone, le Courriel, puis le doublet Prénom / Nom. Une
- * brique mal assise soulève donc **tout ce qui est au-dessus d'elle**, et le
- * relief est cumulatif (cf. `relief()`). Corollaire, et c'est le meilleur
- * moment de la page : valider le champ du bas fait **descendre toute la tour**.
+ * La pile est **ancrée en haut** et se déroule vers le bas : le doublet
+ * Prénom / Nom est le point fixe, et chaque rangée mal assise repousse d'un
+ * tenon **tout ce qui est en dessous d'elle**. Le décalage est donc cumulatif,
+ * mais vers le bas (cf. `descente()`) — ce qui fait que la partie déjà remplie
+ * ne bouge plus, et que ce qui se tasse est toujours ce qui reste à faire.
+ *
+ * ⚠️ C'est l'inverse du premier jet, qui ancrait la pile en bas sur son socle.
+ * Physiquement plus évident, mais insupportable à l'usage : chaque champ rempli
+ * faisait redescendre d'un cran toutes les briques déjà validées au-dessus, si
+ * bien que la brique du haut bougeait cinq fois avant la fin. Voir la note de
+ * `descente()` pour le détail.
  *
  * ── Les cotes ne sont pas dessinées, elles sont dérivées ────────────────────
  * Comme `briqueLien.ts`, tout sort d'une seule constante — ici `--pas`, l'
@@ -360,6 +366,22 @@ const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const OUT_QUINT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
+/**
+ * ── La cadence de l'emboîtement ────────────────────────────────────────────
+ * Elle était à 220 ms / 22 ms de traîne, calée pour « lire comme un clic ». Le
+ * geste était juste mais sec : à cette vitesse une rangée entière qui se tasse
+ * paraît sauter d'un cran plutôt que de descendre. Rallongée à 380 ms, la même
+ * courbe outQuint (rapide au départ, longue coulée à l'arrivée) se lit comme un
+ * tassement — et le pas de traîne passe à 38 ms pour que la cascade se voie
+ * réellement se propager de rangée en rangée au lieu de partir d'un bloc.
+ *
+ * Ces deux valeurs gouvernent aussi le claquement du joint et le croisement des
+ * tenons : lumière et mouvement doivent rester sur la même horloge, sans quoi
+ * l'or s'allume avant que la brique soit arrivée.
+ */
+const EMBOITEMENT_MS = 380;
+const PAS_TRAINE_MS = 38;
+
 const CSS = `
   /* ── Les jetons, et d'où ils sortent ────────────────────────────────────
      briqueLien.ts ne pose qu'une constante (PAS = 50) et dérive tout le reste
@@ -371,22 +393,48 @@ const CSS = `
 
     --assise:   calc(var(--pas) * 1.2);
     --tenon-d:  calc(var(--pas) * 0.6);
+    /* La hauteur du tenon, au rapport de la vraie brique : 1,8 mm pour 8 mm
+       d'entraxe. C'est une cote de DESSIN — elle ne gouverne que le fût lui-
+       même, jamais le déplacement (voir --course juste en dessous). */
     --tenon-h:  calc(var(--pas) * 0.225);
     --paroi:    calc(var(--pas) * 0.2);
     --jeu:      max(1px, calc(var(--pas) * 0.025));
     --r:        calc(var(--pas) * 0.18);
+
+    /* ── La course de l'emboîtement ────────────────────────────────────────
+       Le tenon seul donnait 9 px de course : trop court pour qu'on voie
+       vraiment la brique descendre. Le premier réflexe — grandir le tenon —
+       était mauvais : il déformait le dessin de la brique pour régler un
+       problème de mouvement.
+       La course est donc découplée de la cote du fût. Une brique perchée est
+       haute d'un tenon PLUS un coussin d'air, et elle parcourt les deux en
+       s'asseyant. Le fût garde ses 1,8 mm, et il reste un vrai vide entre son
+       sommet et le dessous de la brique du dessus — ce qui se lit d'ailleurs
+       mieux qu'un contact : on voit que la brique n'est pas encore engagée.
+       Assise, elle recouvre le tenon en entier (elle descend même de --air de
+       plus, mais elle passe par-dessus : son z-index est supérieur). */
+    --air:      calc(var(--pas) * 0.20);
+    --course:   calc(var(--tenon-h) + var(--air));
     /* Les bords du fût dans la maille d'un tenon — les tenons s'en servent. */
     --tenon-x0: calc((var(--pas) - var(--tenon-d)) / 2);
     --tenon-x1: calc(var(--tenon-x0) + var(--tenon-d));
 
     position: relative;
     width: 100%;
-    /* Le débattement : chaque rangée non enfoncée soulève TOUT ce qui est
-       au-dessus d'elle d'un tenon. Sans cette réserve, la couronne sort de la
-       boîte au montage — tout y est vide.
+    /* Le débattement, EN BAS depuis que la pile est ancrée en haut : chaque
+       rangée mal assise repousse d'un tenon tout ce qui est en dessous d'elle,
+       et la dernière encaisse la somme. Sans cette réserve, le socle sortirait
+       de la boîte au montage — tout y est vide.
+       (Il était en haut du temps de l'ancrage bas, où c'est la couronne qui
+       débordait.)
        --rangs est posé en inline par React et vaut le nombre de rangées : cinq
        côte à côte, six quand le doublet s'empile. */
-    padding-top: calc(var(--tenon-h) * var(--rangs, 5));
+    padding-bottom: calc(var(--course) * var(--rangs, 5));
+    /* Et un tenon en haut, pas un de plus : la rangée du sommet ne bouge jamais,
+       mais ses propres tenons vivent à -1 tenon de son bord haut. Sans ce
+       dégagement la couronne — les seuls tenons visibles en permanence, ceux qui
+       passent à l'or dès que Prénom et Nom sont bons — sort de la boîte. */
+    padding-top: var(--tenon-h);
   }
 
   /* La brique ne s'étire pas : elle change de compte de tenons. Le cadre étant
@@ -417,8 +465,17 @@ const CSS = `
      ⚠️ L'enveloppe ne porte PAS la classe .gna-brique : seules les deux moitiés
      la portent. Sinon la révélation (portée par .gna-brique) s'appliquerait
      deux fois — opacité au carré et translation doublée. */
+  /* ⚠️ Les deux moitiés sont ÉCARTÉES, et ce n'est pas cosmétique. Jointives,
+     elles se lisaient comme une seule brique fendue — or elles s'enfoncent
+     maintenant chacune de leur côté : Prénom validé et Nom encore vide donnaient
+     une marche d'un tenon en plein milieu d'un bloc qui a l'air d'un seul
+     morceau. Séparées, le même décalage se lit pour ce qu'il est : deux briques
+     posées à des hauteurs différentes.
+     L'écart vaut une paroi (1,6 mm), la seule cote de la vraie brique qui ait
+     du sens ici — c'est l'épaisseur de plastique qui séparerait deux briques
+     voisines. */
   .gna-brique--paire { position: relative; height: var(--corps);
-    display: grid; grid-template-columns: 1fr 1fr; }
+    display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--paroi); }
   .gna-brique__demie { height: 100%; }
 
   /* ── Le modelé ──────────────────────────────────────────────────────────
@@ -449,19 +506,11 @@ const CSS = `
        liste qui change de longueur force l'interpolation en matrice, et la
        brique part en arc au lieu de descendre droit. Les états ne touchent que
        les variables. */
-    transform: translateY(var(--relief, 0px)) translateX(var(--decalage-x));
-    transition: transform 220ms ${OUT_QUINT} var(--retard, 0ms),
-                box-shadow 200ms ease 60ms;
+    transform: translateY(var(--descente, 0px)) translateX(var(--decalage-x));
+    transition: transform ${EMBOITEMENT_MS}ms ${OUT_QUINT} var(--retard, 0ms),
+                box-shadow ${Math.round(EMBOITEMENT_MS * 0.55)}ms ease 60ms;
   }
 
-  .gna-brique--paire > :first-child .gna-brique__face {
-    border-radius: var(--r) 0 0 var(--r);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -1px 0 rgba(0,0,0,0.55),
-                inset -1px 0 0 rgba(0,0,0,0.60), 0 10px 22px -12px rgba(0,0,0,0.85); }
-  .gna-brique--paire > :last-child .gna-brique__face {
-    border-radius: 0 var(--r) var(--r) 0;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -1px 0 rgba(0,0,0,0.55),
-                inset 1px 0 0 rgba(255,255,255,0.06), 0 10px 22px -12px rgba(0,0,0,0.85); }
 
   /* ⚠️ Côte à côte, une moitié ne fait que la MOITIÉ de la pile : son 100 % vaut
      50 % de la largeur des autres briques. La maille par défaut (100 % / n) y
@@ -487,15 +536,7 @@ const CSS = `
      gauche/droite mais en haut/bas. */
   @media (max-width: 599px) {
     .gna-brique--paire { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr;
-      height: calc(var(--corps) * 2); }
-    .gna-brique--paire > :first-child .gna-brique__face {
-      border-radius: var(--r) var(--r) 0 0;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -1px 0 rgba(0,0,0,0.55),
-                  0 10px 22px -12px rgba(0,0,0,0.85); }
-    .gna-brique--paire > :last-child .gna-brique__face {
-      border-radius: 0 0 var(--r) var(--r);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 0 rgba(0,0,0,0.55),
-                  0 10px 22px -12px rgba(0,0,0,0.85); }
+      column-gap: 0; height: calc(var(--corps) * 2); }
   }
 
   /* Le jeu de 0,2 mm en bas de la face — c'est lui qui claque au contact. */
@@ -526,7 +567,7 @@ const CSS = `
        — même valeur, zéro accumulation. */
     background-size: calc(100% / var(--n)) 1px, calc(100% / var(--n)) 100%;
     background-position: 0 0, 0 0;
-    transition: opacity 220ms ease var(--retard, 0ms); }
+    transition: opacity ${EMBOITEMENT_MS}ms ease var(--retard, 0ms); }
 
   /* Couche blanche : le liseré de l'arête éclairée, puis le galbe du fût
      (la lumière vient de la droite). 0,62 d'opacité ramène le liseré à 0,136,
@@ -567,10 +608,9 @@ const CSS = `
   .gna-brique:hover .gna-brique__tenons::before { opacity: 0.86; }
 
   /* ── L'emboîtement ──────────────────────────────────────────────────────
-     Une hauteur de tenon, 220 ms, outQuint, traîne de 22 ms par rang vers le
-     haut. La distance n'est pas un choix : c'est --tenon-h, la brique avale
-     exactement le tenon sur lequel elle reposait, et elle se met à l'échelle
-     toute seule avec --pas.
+     Une course, outQuint, avec une traîne par rang vers le bas. La distance
+     est --course : le tenon sur lequel la brique reposait, plus le coussin
+     d'air qui l'en séparait. Elle se met à l'échelle toute seule avec --pas.
      Le claquement se joue en LUMIÈRE, pas en mouvement : l'ombre portée se
      referme 40 ms avant le contact — c'est cette avance qui fait lire l'arrivée
      comme un contact et non comme un arrêt. */
@@ -588,7 +628,7 @@ const CSS = `
      c'est la charte qui tombe. */
   .gna-brique[data-etat="valide"] .gna-brique__joint {
     background: rgba(255,255,255,0.20);
-    animation: gna-brique-clac 220ms ${OUT_QUINT} var(--retard, 0ms) both; }
+    animation: gna-brique-clac ${EMBOITEMENT_MS}ms ${OUT_QUINT} var(--retard, 0ms) both; }
 
   @keyframes gna-brique-clac {
     0%, 26% { background: rgba(255,255,255,0.08); }
@@ -640,8 +680,8 @@ const CSS = `
        la grille des tenons, pas sur un chiffre de maquettiste. */
     padding-inline: calc(var(--pas) * 0.8);
     --decalage-x: 0px;
-    transform: translateY(var(--relief, 0px)) translateX(var(--decalage-x));
-    transition: transform 220ms ${OUT_QUINT} var(--retard, 0ms); }
+    transform: translateY(var(--descente, 0px)) translateX(var(--decalage-x));
+    transition: transform ${EMBOITEMENT_MS}ms ${OUT_QUINT} var(--retard, 0ms); }
   .gna-brique--message .gna-brique__contenu {
     justify-content: flex-start; padding-block: calc(var(--pas) * 0.5); }
 
@@ -739,9 +779,9 @@ const CSS = `
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -1px 0 rgba(0,0,0,0.55),
                 0 10px 22px -12px rgba(0,0,0,0.85);
     --decalage-x: 0px;
-    transform: translateY(var(--relief, 0px)) translateX(var(--decalage-x));
+    transform: translateY(var(--descente, 0px)) translateX(var(--decalage-x));
     transition: background-color 320ms ${OUT_QUINT}, color 320ms ${OUT_QUINT},
-                transform 220ms ${OUT_QUINT} var(--retard, 0ms); }
+                transform ${EMBOITEMENT_MS}ms ${OUT_QUINT} var(--retard, 0ms); }
   .gna-brique__envoi[data-arme="true"] { background: #fdb800; color: #0a0a0a; }
   .gna-brique__envoi[data-arme="true"]:hover { background: rgba(255,255,255,0.92); }
   .gna-brique__envoi:focus-visible { outline: 2px solid #fdb800; outline-offset: 4px; }
@@ -767,7 +807,14 @@ const CSS = `
      Porté de SOCLE = { debord: 30, epaisseur: 14 } de VoxelHero à PAS = 50,
      soit 0,6 et 0,28 pas. Ce n'est pas une brique : pas de tenons, c'est une
      plaque. */
+  /* ⚠️ Le socle DESCEND avec la pile. Du temps de l'ancrage bas il était le
+     point fixe — le sol — et les briques flottaient au-dessus de lui. Ancrée en
+     haut, la pile se déroule vers le bas : le socle est le dernier maillon et
+     encaisse la somme de tous les jeux ouverts au-dessus. Laissé immobile, il
+     se serait retrouvé à chevaucher la brique d'envoi dès qu'un champ manquait. */
   .gna-contact__socle {
+    transform: translateY(var(--descente, 0px));
+    transition: transform ${EMBOITEMENT_MS}ms ${OUT_QUINT} var(--retard, 0ms);
     height: calc(var(--pas) * 0.28);
     margin-inline: calc(var(--pas) * -0.6);
     border-radius: var(--r); background: #0d0d0d;
@@ -853,7 +900,8 @@ const CSS = `
      de l'erreur est CONSERVÉ — c'est un état, pas un mouvement. */
   @media (prefers-reduced-motion: reduce) {
     .gna-brique, .gna-brique__face, .gna-brique__contenu, .gna-brique__joint,
-    .gna-brique__tenons::before, .gna-brique__tenons::after, .gna-brique__envoi {
+    .gna-brique__tenons::before, .gna-brique__tenons::after, .gna-brique__envoi,
+    .gna-contact__socle {
       transition-duration: 1ms !important; transition-delay: 0ms !important; }
     .gna-brique__joint { animation: none !important; }
     .gna-brique__balayage { display: none !important; }
@@ -881,7 +929,7 @@ export default function FormulaireContact() {
   const [tentatives, setTentatives] = useState(0);
   /**
    * Le rang qui vient de changer d'assise : c'est de lui que part la traîne de
-   * 22 ms vers le haut. Initialisé au socle — au montage, rien n'est assis.
+   * PAS_TRAINE_MS vers le bas. Au montage, rien n'est assis.
    */
   /**
    * Le doublet est-il empilé ? Il faut le savoir en JS et pas seulement en CSS :
@@ -902,7 +950,9 @@ export default function FormulaireContact() {
   const RANG = empile ? RANG_EMPILE : RANG_COTE;
   const RANG_ENVOI = empile ? 5 : 4;
 
-  const [declencheur, setDeclencheur] = useState(4);
+  // Ancrée en haut, la traîne part du rang qui vient de s'asseoir et descend :
+  // au montage, on la fait partir du sommet.
+  const [declencheur, setDeclencheur] = useState(0);
 
   const refs = useRef<Partial<Record<Champ, HTMLInputElement | HTMLTextAreaElement | null>>>({});
   const formRef = useRef<HTMLFormElement>(null);
@@ -946,38 +996,71 @@ export default function FormulaireContact() {
   );
 
   /**
-   * Le relief d'une brique, en unités de `--tenon-h` (toujours ≤ 0) :
+   * La descente d'une brique, en unités de `--course` (toujours ≥ 0, vers le
+   * bas) :
    *
-   *   relief(b) = −( u(b) + Σ_{k > rang(b)} u(rangée k) )
+   *   descente(b) = Σ_{k < rang(b)} u(rangée k)
    *
-   * ⚠️ Le cumul n'est pas une option. Codé en booléen par brique (0 ou −1), le
-   * cas parfaitement courant « courriel valide, téléphone vide » fait chevaucher
-   * deux faces de deux hauteurs de tenon, et l'étiquette du bas passe sous la
-   * brique du haut. Le terme `u(b)` séparé du reste est ce qui laisse les deux
-   * moitiés du doublet s'enfoncer indépendamment.
+   * ── Pourquoi la pile est ancrée EN HAUT ────────────────────────────────────
+   * Elle l'était en bas : `relief(b) = −( u(b) + Σ_{k > rang(b)} u(k) )`, ce qui
+   * est le modèle physique évident — le socle porte l'envoi, qui porte le
+   * Message, etc., et une brique mal assise soulève tout ce qui est au-dessus
+   * d'elle. À l'usage, c'est le mauvais choix : **remplir un champ faisait
+   * redescendre d'un tenon toutes les briques déjà remplies au-dessus.** La
+   * brique du haut bougeait donc cinq fois avant que le formulaire soit
+   * complet, et rien ne restait jamais en place.
+   *
+   * Ancrée en haut, une brique ne dépend que des rangées **au-dessus** d'elle.
+   * Conséquences, et c'est tout l'intérêt :
+   *   - le doublet Prénom / Nom ne bouge jamais, c'est le point fixe ;
+   *   - en remplissant dans l'ordre naturel (celui de la tabulation), ce qui
+   *     bouge est toujours ce qu'on n'a **pas encore** rempli : la partie déjà
+   *     assemblée est figée ;
+   *   - deux briques jointives le restent — leur écart ne dépend que de u(k) de
+   *     la rangée du haut, qui ne se rouvre que si l'on invalide ce champ-là.
+   *
+   * L'aspect au repos est identique : à vide, les cinq rangées sont mal assises,
+   * donc les cinq jeux de tenons restent visibles entre les briques.
    */
-  const relief = useCallback(
-    (rang: number, propreU: boolean) => {
-      let n = propreU ? 1 : 0;
-      for (let k = rang + 1; k <= RANG_ENVOI; k++) if (uRang(k)) n++;
-      return -n;
+  const descente = useCallback(
+    (rang: number, assisPropre?: boolean) => {
+      // ── La glissière du rang 0 ────────────────────────────────────────────
+      // Ancrée en haut, la formule ne laisse par construction aucun jeu à la
+      // première rangée : son décalage est la somme d'un ensemble vide, donc
+      // toujours 0, et le doublet Prénom / Nom ne pouvait pas s'enfoncer — seul
+      // le jeu SOUS lui se refermait, ce qui déplaçait le Courriel au lieu du
+      // doublet. On lui donne donc un cran à lui : au repos il se pose en haut
+      // de sa glissière, et il descend d'un tenon quand son champ devient bon.
+      //
+      // Ce cran est invisible pour la suite de la pile : le rang 1 est à 1
+      // quoi qu'il arrive (soit la brique est descendue et le colle, soit elle
+      // est restée haute et laisse voir ses tenons). D'où le `n = 1` de départ
+      // ci-dessous — une constante, pas un cumul. Les deux moitiés peuvent donc
+      // s'enfoncer chacune de leur côté sans que rien d'autre ne bouge.
+      if (rang === 0) return assisPropre ? 1 : 0;
+      let n = 1;
+      for (let k = 1; k < rang; k++) if (uRang(k)) n++;
+      return n;
     },
-    [uRang, RANG_ENVOI]
+    [uRang]
   );
 
   /** Ce que React pose en inline sur chaque rangée. */
   const jetons = useCallback(
-    (rang: number, propreU: boolean, i: number): React.CSSProperties =>
+    (rang: number, i: number, assisPropre?: boolean): React.CSSProperties =>
       ({
         ['--i']: i,
-        ['--relief']: `calc(var(--tenon-h) * ${relief(rang, propreU)})`,
-        ['--retard']: `${Math.max(0, declencheur - rang) * 22}ms`,
+        ['--descente']: `calc(var(--course) * ${descente(rang, assisPropre)})`,
+        // La traîne descend maintenant DEPUIS la brique qui vient de s'asseoir,
+        // puisque c'est en dessous d'elle que tout se déplace. Elle montait,
+        // du temps où la pile était ancrée en bas.
+        ['--retard']: `${Math.max(0, rang - declencheur) * PAS_TRAINE_MS}ms`,
         // ⚠️ Nombre calculé en JS, pas un calc() : les rangs se peignent à
         // l'envers, celui du haut doit couvrir les tenons de celui d'en dessous
         // alors qu'il vient AVANT dans le DOM.
         zIndex: 44 - rang,
       }) as React.CSSProperties,
-    [relief, declencheur]
+    [descente, declencheur]
   );
 
   /* ── La traîne : d'où part le geste ─────────────────────────────────────── */
@@ -1436,7 +1519,7 @@ export default function FormulaireContact() {
       data-rang={RANG[c]}
       data-remplie={valeurs[c].trim() !== ''}
       data-visite={!!touches[c]}
-      style={jetons(RANG[c], !assis(c), i)}
+      style={jetons(RANG[c], i)}
     >
       {decor}
       {corpsChamp(c)}
@@ -1501,7 +1584,7 @@ export default function FormulaireContact() {
               data-rang={RANG[c]}
               data-remplie={valeurs[c].trim() !== ''}
               data-visite={!!touches[c]}
-              style={jetons(RANG[c], !assis(c), k)}
+              style={jetons(RANG[c], k, assis(c))}
             >
               {decor}
               {corpsChamp(c)}
@@ -1517,7 +1600,7 @@ export default function FormulaireContact() {
         <div
           className="gna-brique gna-brique--envoi"
           data-rang={RANG_ENVOI}
-          style={jetons(RANG_ENVOI, !complete, 5)}
+          style={jetons(RANG_ENVOI, 5)}
         >
           <button
             type="submit"
@@ -1531,7 +1614,14 @@ export default function FormulaireContact() {
           </button>
         </div>
 
-        <div className="gna-contact__socle" aria-hidden="true" />
+        {/* Le socle vient après la dernière rangée : sa descente est celle de
+            l'envoi, plus le jeu que l'envoi laisse ouvert tant que la pile
+            n'est pas complète. */}
+        <div
+          className="gna-contact__socle"
+          aria-hidden="true"
+          style={jetons(RANG_ENVOI + 1, 6)}
+        />
 
         <input
           ref={potRef}
