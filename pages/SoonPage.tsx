@@ -3,10 +3,10 @@ import GnaMark from '../components/Brand/GnaMark';
 
 /**
  * SoonPage — la page servie aux chemins que le menu annonce mais qui n'existent
- * pas encore (`/qui-sommes-nous`, `/carrieres`, `/projets`).
+ * pas encore (`/qui-sommes-nous`, `/carrieres`).
  *
  * Elle existe pour une seule raison : sans elle, l'aiguillage retombait sur la
- * politique de confidentialité, et cliquer « Nos projets » affichait un texte
+ * politique de confidentialité, et cliquer « Carrières » affichait un texte
  * juridique. Volontairement nue — c'est un écriteau, pas une mise en page.
  */
 
@@ -20,7 +20,6 @@ const CSS = `
 const TITRES: Record<string, string> = {
   '/qui-sommes-nous': 'Qui sommes-nous',
   '/carrieres': 'Carrières',
-  '/projets': 'Nos projets',
 };
 
 export default function SoonPage() {
