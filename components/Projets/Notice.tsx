@@ -235,20 +235,28 @@ const CSS = `
     transform: translateX(var(--decalage, 0%)); transition: transform var(--duree) ${INOUT};
     touch-action: pan-y; }
 
-  /* L'épaisseur des pages restées de chaque côté, sous les feuilles. Elle
-     s'efface DÈS QUE la dernière feuille d'un côté se soulève (sinon on la
-     verrait nue sous la feuille en l'air), et n'apparaît qu'une fois la
-     feuille posée dessus. */
+  /* L'ombre portée du livret sur le voile, de chaque côté où il y a des
+     pages. Elle s'efface DÈS QUE la dernière feuille d'un côté se soulève,
+     et revient en fondu une fois la feuille posée — une ombre douce, rien
+     qui saute. */
   .gna-livret__pile { position: absolute; top: 0; height: 100%; width: 50%; z-index: 0;
-    background: #d4d1c7; pointer-events: none; box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.9);
-    transition: opacity 120ms linear var(--duree); }
-  /* Décalées de 3 px vers l'extérieur et vers le bas, et élargies d'autant
-     vers le dos : les deux piles se rejoignent sous la reliure. */
-  .gna-livret__pile.is-droite { left: calc(50% - 3px); width: calc(50% + 3px); transform: translate(3px, 3px);
-    border-radius: 0 5px 5px 0; }
-  .gna-livret__pile.is-gauche { left: 0; width: calc(50% + 3px); transform: translate(-3px, 3px);
-    border-radius: 5px 0 0 5px; }
+    pointer-events: none; box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.9);
+    transition: opacity 280ms ease var(--duree); }
+  .gna-livret__pile.is-droite { left: 50%; border-radius: 0 5px 5px 0; }
+  .gna-livret__pile.is-gauche { left: 0; border-radius: 5px 0 0 5px; }
   .gna-livret__pile[data-vide="true"] { opacity: 0; transition-delay: 0ms; }
+
+  /* La tranche : 3 px de papier sous chaque page et sur son bord extérieur —
+     l'épaisseur du livret. ⚠️ Portée par la PAGE (une ombre sans flou), pas
+     par un calque sous le livre : elle tourne avec la feuille et se pose
+     avec elle. Sous un calque fixe, elle n'apparaissait sous la page de
+     gauche qu'une fois la couverture retombée, et la bordure du bas
+     s'allongeait d'un coup — ou se raccourcissait en allant au dos.
+     Le verso d'une feuille tournée a son bord extérieur à GAUCHE. Deux ombres
+     par page : le bas sur toute la largeur (continu sous la reliure), et le
+     coin extérieur. */
+  .gna-livret__feuille > .gna-livret__page.is-recto { box-shadow: 0 3px 0 #d4d1c7, 3px 3px 0 #d4d1c7; }
+  .gna-livret__feuille > .gna-livret__page.is-verso { box-shadow: 0 3px 0 #d4d1c7, -3px 3px 0 #d4d1c7; }
 
   /* Une feuille : posée sur la moitié droite, charnière à gauche (le dos).
      Tournée, elle bascule de −180° et montre son verso à gauche. */
