@@ -13,7 +13,8 @@ import { PROJETS, PROVISOIRE } from '../components/Projets/projets';
  * étagère, avec ce qu'on lit sur une boîte en magasin — l'image du modèle
  * fini, le nom, le numéro, la marque — et, sur l'étiquette de l'étagère, le
  * chiffre qui donne envie d'ouvrir (`components/Projets/Etagere.tsx`). On en
- * ouvre un : son couvercle bascule et la notice en sort, avec le projet entier
+ * ouvre un : son couvercle bascule et la notice de montage en sort — un livret
+ * qu'on feuillette, une étape par service, avec le projet entier
  * (`components/Projets/Notice.tsx`). Une boîte ne montre jamais la notice ; la
  * page non plus.
  *
@@ -52,6 +53,9 @@ import { PROJETS, PROVISOIRE } from '../components/Projets/projets';
  */
 
 const TITRE_PAGE = 'Nos projets — Groupe Nolet & Andrews';
+
+/** Le pied de page ne dépend de rien ici : il ne suit pas l'ouverture et la fermeture des notices. */
+const Pied = React.memo(PiedDePage);
 
 const PROJET_PAR_SLUG = new Map(PROJETS.map((p) => [p.slug, p]));
 
@@ -267,8 +271,8 @@ export default function ProjetsPage() {
             <div>
               <p className="gna-projets__lede gna-projets__par" style={rang(5)}>
                 Chaque projet livré a son coffret&nbsp;: l’essentiel sur la face et, à l’intérieur,
-                la notice complète — le point de départ, ce que nous avons construit, les pièces et
-                les chiffres.
+                sa notice de montage — le point de départ, les pièces posées une à une, et ce que ça a
+                changé.
               </p>
               {PROVISOIRE && (
                 <p className="gna-projets__exemples gna-projets__par" style={rang(6)}>
@@ -291,7 +295,7 @@ export default function ProjetsPage() {
         </div>
       </main>
 
-      <PiedDePage />
+      <Pied />
 
       <Notice
         projet={projet}

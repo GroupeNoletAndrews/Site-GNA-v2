@@ -50,9 +50,29 @@ import { PROJETS, Projet, numero } from './projets';
 /** L'identifiant du bouton d'un coffret : la page y rend le focus à la fermeture. */
 export const idCoffret = (slug: string) => `coffret-${slug}`;
 
-/** Le rectangle de la face avant d'un coffret, tel qu'il paraît à l'écran — d'où sort la notice. */
-export const rectCoffret = (slug: string) =>
-  document.querySelector(`#${idCoffret(slug)} .gna-boite__face.is-avant`)?.getBoundingClientRect() ?? null;
+/**
+ * Le rectangle de la face avant d'un coffret, tel qu'il paraît à l'écran — d'où
+ * sort la notice, et où elle rentre. Son arête haute est l'ouverture de la boîte.
+ *
+ * ⚠️ Mesuré dans la pose d'ARRIVÉE. À l'ouverture, la boîte vient tout juste
+ * de commencer à pivoter vers vous (700 ms) : sa pose du moment n'est pas celle
+ * où la notice en sortira. Les transitions en cours sont avancées à leur fin le
+ * temps de la mesure, puis remises où elles étaient — dans la même tâche, rien
+ * ne s'affiche entre les deux.
+ */
+export const rectCoffret = (slug: string) => {
+  const boite = document.getElementById(idCoffret(slug));
+  const face = boite?.querySelector('.gna-boite__face.is-avant');
+  if (!boite || !face) return null;
+  const enCours = boite.getAnimations({ subtree: true }).map((a) => [a, a.currentTime] as const);
+  for (const [a] of enCours) {
+    const fin = a.effect?.getComputedTiming().endTime;
+    if (typeof fin === 'number' && Number.isFinite(fin)) a.currentTime = fin;
+  }
+  const r = face.getBoundingClientRect();
+  for (const [a, t] of enCours) a.currentTime = t;
+  return r;
+};
 
 const CSS = `
   /* ── L'étagère ──────────────────────────────────────────────────────────
